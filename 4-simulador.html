@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laboratorio de fuerzas – Simulador (2º ESO)</title>
+<style>
+body{font-family:system-ui,Arial,sans-serif;max-width:900px;margin:0 auto;padding:14px;background:#f2f7fc;color:#1b2430}
+h1{color:#0b4f8a;font-size:1.5em}h2{color:#0b4f8a;font-size:1.15em}
+.card{background:#fff;border:1px solid #d5e2ef;border-radius:12px;padding:12px 16px;margin:12px 0}
+canvas{width:100%;background:#fff;border:1px solid #cfdceb;border-radius:10px}
+label{display:block;margin:6px 0;font-size:.95em}input[type=range]{width:100%}
+select,input[type=number]{font-size:1em;padding:4px}
+button{font-size:1em;padding:8px 14px;border-radius:8px;border:2px solid #1a73c9;background:#e8f2fd;cursor:pointer;margin:4px 4px 4px 0}
+button.ok{background:#c9efc9;border-color:#3a9a4a}button.bad{background:#ffd3d3;border-color:#c33}
+table{border-collapse:collapse}td{padding:3px 10px;border-bottom:1px solid #e3ebf3}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:640px){.row{grid-template-columns:1fr}}
+.fb{font-weight:bold;margin-top:6px}
+</style></head><body>
+<h1>🧪 Laboratorio de fuerzas</h1>
+<p>Empuja la caja, cambia el planeta, la masa y el rozamiento. Observa las flechas de las fuerzas y comprueba la suma. Después, resuelve los retos.</p>
+
+<div class="card"><canvas id="cv" width="860" height="300" role="img" aria-label="Caja sobre una superficie con las flechas de las fuerzas"></canvas>
+<div class="row"><div>
+<label>Fuerza aplicada F: <b id="vF">20</b> N <input id="F" type="range" min="-100" max="100" value="20"></label>
+<label>Masa m: <b id="vm">5</b> kg <input id="m" type="range" min="1" max="20" value="5"></label>
+</div><div>
+<label>Superficie: <select id="surf"><option value="0.05">Hielo (μ=0,05)</option><option value="0.2">Madera pulida (μ=0,2)</option><option value="0.4" selected>Madera (μ=0,4)</option><option value="0.7">Goma (μ=0,7)</option></select></label>
+<label>Planeta: <select id="pl"><option value="9.8" selected>Tierra (g=9,8)</option><option value="1.6">Luna (g=1,6)</option><option value="3.7">Marte (g=3,7)</option><option value="24.8">Júpiter (g=24,8)</option></select></label>
+<button id="go">▶ Empujar</button><button id="rs">↺ Reiniciar</button></div></div></div>
+
+<div class="card"><h2>📊 Datos en tiempo real</h2>
+<table><tr><td>Peso P = m·g</td><td id="oP"></td></tr><tr><td>Normal N</td><td id="oN"></td></tr><tr><td>Rozamiento Fr (máx. μ·N)</td><td id="oR"></td></tr><tr><td>Resultante horizontal</td><td id="oS"></td></tr><tr><td>Estado</td><td id="oE"></td></tr><tr><td>Velocidad</td><td id="oV"></td></tr></table>
+<p style="font-size:.85em;color:#556">🔴 Fuerza aplicada · 🟢 Peso · 🔵 Normal · 🟠 Rozamiento. En reposo, la fuerza mínima para mover la caja es μ·N.</p></div>
+
+<div class="card"><h2>🎯 Retos de cálculo (autocorregibles)</h2><div id="q"></div></div>
+
+<div class="card"><h2>🔬 Muelle (ley de Hooke)</h2>
+<label>Constante k: <b id="vk">100</b> N/m <input id="k" type="range" min="20" max="400" step="10" value="100"></label>
+<label>Peso colgado: <b id="vw">10</b> N <input id="w" type="range" min="0" max="40" value="10"></label>
+<canvas id="cs" width="860" height="220" role="img" aria-label="Muelle con un peso colgado"></canvas>
+<p>Alargamiento Δl = F/k = <b id="dl"></b> cm &nbsp;· Pregunta: si duplicas el peso, ¿qué le pasa al alargamiento? Pruébalo.</p></div>
+
+<script>
+const $=id=>document.getElementById(id);
+let x=60,v=0,running=false,last=0;const done={};
+function par(){return{F:+$('F').value,m:+$('m').value,mu:+$('surf').value,g:+$('pl').value}}
+function phys(){const{F,m,mu,g}=par();const P=m*g,N=P,fmax=mu*N;let fr,state;
+ if(Math.abs(v)<0.01&&Math.abs(F)<=fmax){fr=-F;state='En reposo (la fuerza no vence el rozamiento)';v=0}
+ else if(!running&&Math.abs(v)<0.01){fr=-Math.sign(F)*fmax;state='Listo: pulsa «Empujar»'}
+ else{const dir=Math.abs(v)<0.01?Math.sign(F):Math.sign(v);fr=-dir*fmax;state='En movimiento'}
+ return{F,m,P,N,fmax,fr,S:F+fr,state}}
+function update(){const p=phys();
+ $('vF').textContent=p.F;$('vm').textContent=p.m;
+ $('oP').textContent=p.P.toFixed(1)+' N ↓';$('oN').textContent=p.N.toFixed(1)+' N ↑';
+ $('oR').textContent=Math.abs(p.fr).toFixed(1)+' N (máx '+p.fmax.toFixed(1)+')';
+ $('oS').textContent=p.S.toFixed(1)+' N '+(p.S>0?'→':p.S<0?'←':'(equilibrio)');
+ $('oE').textContent=p.state;$('oV').textContent=v.toFixed(2)+' m/s';return p}
+function arrow(c,x0,y0,dx,dy,col,t){if(Math.abs(dx)+Math.abs(dy)<1)return;c.strokeStyle=c.fillStyle=col;c.lineWidth=4;c.beginPath();c.moveTo(x0,y0);c.lineTo(x0+dx,y0+dy);c.stroke();
+ const a=Math.atan2(dy,dx);c.beginPath();c.moveTo(x0+dx,y0+dy);c.lineTo(x0+dx-12*Math.cos(a-.4),y0+dy-12*Math.sin(a-.4));c.lineTo(x0+dx-12*Math.cos(a+.4),y0+dy-12*Math.sin(a+.4));c.fill();
+ c.font='14px sans-serif';c.fillText(t,x0+dx+(dx>=0?6:-48),y0+dy+(dy>0?16:-6))}
+function draw(){const c=$('cv').getContext('2d'),W=860,H=300;c.clearRect(0,0,W,H);
+ const p=update();const side=40+p.m*3,gy=230;
+ c.fillStyle='#ddd';c.fillRect(0,gy,W,70);c.fillStyle='#bbb';for(let i=-(x%40);i<W;i+=40)c.fillRect(i,gy+2,20,4);
+ const bx=((x%W)+W)%W-side/2+0;const by=gy-side;
+ c.fillStyle='#c99a5b';c.fillRect(bx,by,side,side);c.strokeStyle='#7a5520';c.lineWidth=2;c.strokeRect(bx,by,side,side);
+ c.fillStyle='#fff';c.font='bold 14px sans-serif';c.fillText(p.m+' kg',bx+4,by+side/2+5);
+ const cx=bx+side/2,cy=by+side/2,k=1.2;
+ arrow(c,cx,cy,p.F*k*0.8,0,'#d32f2f','F');
+ arrow(c,cx,cy,0,Math.min(p.P*0.5,110),'#2e7d32','P');
+ arrow(c,cx,cy,0,-Math.min(p.N*0.5,110),'#1565c0','N');
+ arrow(c,cx,by+side,p.fr*k*0.8,0,'#ef6c00','Fr')}
+function tick(t){if(running){const dt=Math.min((t-last)/1000,.05);const p=phys();
+  if(!(Math.abs(v)<0.01&&Math.abs(p.F)<=p.fmax)){const a=(p.F+p.fr)/p.m;const nv=v+a*dt;
+   if(Math.abs(v)>0.01&&Math.sign(nv)!==Math.sign(v)&&Math.abs(p.F)<=p.fmax){v=0}else v=nv}
+  x+=v*dt*60}
+ last=t;draw();requestAnimationFrame(tick)}
+$('go').onclick=()=>{running=true};$('rs').onclick=()=>{running=false;x=60;v=0};
+
+// Retos
+const R=[];
+function gen(){R.length=0;for(const k in done)delete done[k];
+ const m=[2,3,4,5,8,10,12][Math.floor(Math.random()*7)];R.push({t:`Calcula el peso de un objeto de ${m} kg en la Tierra (usa g = 10 N/kg).`,a:m*10,u:'N'});
+ const a=[3,4,5,6,7][Math.floor(Math.random()*5)],b=[8,9,10,12][Math.floor(Math.random()*4)];R.push({t:`Empujas una caja con ${b+a+5} N hacia la derecha y otra persona con ${a} N hacia la izquierda. ¿Cuál es la resultante (valor en N)?`,a:b+5,u:'N'});
+ const k=[50,100,200][Math.floor(Math.random()*3)],d=[2,4,5,10][Math.floor(Math.random()*4)];R.push({t:`Un muelle con k = ${k} N/m se alarga ${d} cm. ¿Qué fuerza (N) ejerce? (Pasa los cm a m).`,a:k*d/100,u:'N'});
+ const mu=[0.2,0.4,0.5][Math.floor(Math.random()*3)],mm=[5,10,20][Math.floor(Math.random()*3)];R.push({t:`Una caja de ${mm} kg está sobre suelo con μ = ${mu} (g = 10). ¿Qué fuerza mínima (N) hace falta para que empiece a moverse?`,a:+(mu*mm*10).toFixed(2),u:'N'});
+ render()}
+function render(){$('q').innerHTML=R.map((r,i)=>`<p><b>${i+1}.</b> ${r.t}<br><input type="number" step="any" id="r${i}" style="width:100px"> ${r.u} <button onclick="chk(${i})">Comprobar</button><span class="fb" id="f${i}"></span></p>`).join('')+'<button onclick="gen()">🔄 Nuevos retos</button><p id="sc" class="fb"></p>'}
+function chk(i){const v=parseFloat($('r'+i).value.replace(',','.'));const r=R[i];const ok=Math.abs(v-r.a)<0.01*Math.max(1,r.a);
+ $('f'+i).textContent=ok?' ✅ ¡Correcto!':' ❌ No es '+(isNaN(v)?'ese valor':v)+'. Revisa la fórmula e inténtalo de nuevo.';
+ $('f'+i).style.color=ok?'#2e7d32':'#c62828';done[i]=ok;
+ const n=Object.values(done).filter(Boolean).length;$('sc').textContent='Aciertos: '+n+' / '+R.length+(n==R.length?' 🏅 ¡Genial!':'')}
+// Muelle
+function spring(){const k=+$('k').value,w=+$('w').value;$('vk').textContent=k;$('vw').textContent=w;const d=w/k;$('dl').textContent=(d*100).toFixed(1);
+ const c=$('cs').getContext('2d');c.clearRect(0,0,860,220);const x0=420,top=10,len=30+d*50;c.strokeStyle='#555';c.lineWidth=3;c.beginPath();c.moveTo(x0-60,top);c.lineTo(x0+60,top);c.stroke();
+ c.strokeStyle='#1a73c9';c.beginPath();c.moveTo(x0,top);const turns=12;for(let i=1;i<=turns*2;i++){c.lineTo(x0+(i%2?-18:18),top+len*i/(turns*2))}c.lineTo(x0,top+len);c.stroke();
+ const s=10+w*1.2;c.fillStyle='#c99a5b';c.fillRect(x0-s/2,top+len,s,s);c.fillStyle='#000';c.font='13px sans-serif';c.fillText(w+' N',x0+s/2+8,top+len+s/2+4);
+ c.strokeStyle='#c62828';c.setLineDash([5,4]);c.beginPath();c.moveTo(x0+70,top+30);c.lineTo(x0+70,top+len);c.stroke();c.setLineDash([]);c.fillStyle='#c62828';c.fillText('Δl = '+(d*100).toFixed(1)+' cm',x0+78,top+30+(len-30)/2+4)}
+$('k').oninput=spring;$('w').oninput=spring;
+gen();spring();requestAnimationFrame(tick);
+</script></body></html>
